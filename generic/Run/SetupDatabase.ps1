@@ -14,6 +14,41 @@ if ($restartingInstance) {
 
     # Nothing to do
 
+} elseif ($env:platformOnly -eq "Y") {
+
+    $platformVersion = (Get-Item (Join-Path $serviceTierFolder "Microsoft.Dynamics.Nav.Server.exe")).VersionInfo
+    if ($platformVersion.FileMajorPart -lt 30) {
+        throw "platformOnly requires Business Central 30 or later."
+    }
+    foreach ($name in @($databaseName, "tenant", "default")) {
+        if (Test-NavDatabase -DatabaseName $name) {
+            throw "platformOnly requires new databases; database '$name' already exists."
+        }
+    }
+
+    $collation = "Latin1_General_100_CS_AS"
+    $collationFile = Get-MyFilePath "Collation.txt"
+    if (Test-Path $collationFile) {
+        $collation = (Get-Content $collationFile -Raw).Trim()
+    }
+    Write-Host "Creating platform-only application database"
+    New-NAVApplicationDatabase -DatabaseServer "$databaseServer\$databaseInstance" -DatabaseName "tenant" -Collation $collation -ErrorAction Stop | Out-Null
+
+    # Initialize tenant system tables before using the existing multitenant split.
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "DatabaseName" -KeyValue "tenant" -WarningAction SilentlyContinue
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "Multitenant" -KeyValue "false" -WarningAction SilentlyContinue
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "UsePermissionSetsFromExtensions" -KeyValue "false" -WarningAction SilentlyContinue
+    Start-Service -Name $NavServiceName -WarningAction Ignore
+    Sync-NAVTenant -ServerInstance $ServerInstance -Force
+    Stop-Service -Name $NavServiceName -WarningAction Ignore
+    Invoke-Sqlcmd -ServerInstance "$databaseServer\$databaseInstance" -Database "tenant" -ErrorAction Stop -Query 'CREATE USER [NT AUTHORITY\SYSTEM] FOR LOGIN [NT AUTHORITY\SYSTEM];'
+    Export-NAVApplication -DatabaseServer $databaseServer -DatabaseInstance $databaseInstance -DatabaseName "tenant" -DestinationDatabaseName $databaseName -Force -ServiceAccount 'NT AUTHORITY\SYSTEM' | Out-Null
+    Remove-NAVApplication -DatabaseServer $databaseServer -DatabaseInstance $databaseInstance -DatabaseName "tenant" -Force | Out-Null
+
+    if (!$licenseFile -and $licenseFilePath) {
+        $licenseFile = $licenseFilePath
+    }
+
 } elseif ($bakfile -ne "") {
 
     # .bak file specified - restore and use

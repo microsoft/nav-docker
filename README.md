@@ -7,6 +7,27 @@ Specific images with a specific version of NAV can be built using the generic im
 
 Visit the [Microsoft Docker Hub](https://hub.docker.com/r/microsoft/dynamics-nav/) for information about specific images
 
+## Platform-only startup (BC30+)
+
+Set `platformOnly=Y`, `multitenant=Y` and `IsBcSandbox=N` when starting a generic
+container from BC30+ artifacts. With BcContainerHelper, use `-multitenant`,
+`-runSandboxAsOnPrem` and `-additionalParameters @('--env platformOnly=Y')`.
+This opt-in initializes a new local application database with platform/System
+symbols and an empty default tenant instead of restoring the artifact database.
+No bundled AL applications or companies are installed. Normal startup is unchanged
+without the flag.
+
+The existing license and user setup is retained; supply an appropriate license
+for the applications you intend to install. `Collation.txt` is honored, otherwise
+the platform default `Latin1_General_100_CS_AS` is used. Startup uses database-backed
+permission sets for the initial SUPER user; after installing your permission-bearing
+applications, set `UsePermissionSetsFromExtensions=true` and restart the container.
+Normal container restarts preserve the databases and tenant data.
+
+This mode requires fresh local SQL databases and does not support database
+backups/overrides, DVD installs, files-only/image-build mode or automatic test
+toolkit installation. Existing databases are never replaced.
+
 ## Issues
 
 For any issues, please file under this GitHub project on the [Issues section](https://github.com/Microsoft/nav-docker/issues).
