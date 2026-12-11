@@ -14,15 +14,15 @@ if ($restartingInstance) {
 
     # Nothing to do
 
-} elseif ($env:platformOnly -eq "Y") {
+} elseif ($env:initializeEmptyDatabase -eq "Y") {
 
     $platformVersion = (Get-Item (Join-Path $serviceTierFolder "Microsoft.Dynamics.Nav.Server.exe")).VersionInfo
     if ($platformVersion.FileMajorPart -lt 30) {
-        throw "platformOnly requires Business Central 30 or later."
+        throw "initializeEmptyDatabase requires Business Central 30 or later."
     }
     foreach ($name in @($databaseName, "tenant", "default")) {
         if (Test-NavDatabase -DatabaseName $name) {
-            throw "platformOnly requires new databases; database '$name' already exists."
+            throw "initializeEmptyDatabase requires new databases; database '$name' already exists."
         }
     }
 

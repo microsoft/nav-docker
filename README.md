@@ -7,15 +7,20 @@ Specific images with a specific version of NAV can be built using the generic im
 
 Visit the [Microsoft Docker Hub](https://hub.docker.com/r/microsoft/dynamics-nav/) for information about specific images
 
-## Platform-only startup (BC30+)
+## Empty database initialization (BC30+)
 
-Set `platformOnly=Y`, `multitenant=Y` and `IsBcSandbox=N` when starting a generic
+Set `initializeEmptyDatabase=Y`, `multitenant=Y` and `IsBcSandbox=N` when starting a generic
 container from BC30+ artifacts. With BcContainerHelper, use `-multitenant`,
-`-runSandboxAsOnPrem` and `-additionalParameters @('--env platformOnly=Y')`.
+`-runSandboxAsOnPrem` and `-additionalParameters @('--env initializeEmptyDatabase=Y')`.
 This opt-in initializes a new local application database with platform/System
 symbols and an empty default tenant instead of restoring the artifact database.
 No bundled AL applications or companies are installed. Normal startup is unchanged
 without the flag.
+
+Database initialization and platform-artifact selection are independent.
+`platformArtifactUrl` only selects the runtime artifacts; it never enables empty
+database initialization. Set `initializeEmptyDatabase=Y` with either normal platform
+resolution or an explicit `platformArtifactUrl` override.
 
 The existing license and user setup is retained; supply an appropriate license
 for the applications you intend to install. `Collation.txt` is honored, otherwise
