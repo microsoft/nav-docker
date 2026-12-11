@@ -26,10 +26,13 @@ if ($restartingInstance) {
         }
     }
 
-    $collation = "Latin1_General_100_CS_AS"
+    $collation = "$env:databaseCollation".Trim()
     $collationFile = Get-MyFilePath "Collation.txt"
-    if (Test-Path $collationFile) {
-        $collation = (Get-Content $collationFile -Raw).Trim()
+    if (!$collation -and (Test-Path $collationFile)) {
+        $collation = "$(Get-Content $collationFile -Raw)".Trim()
+    }
+    if (!$collation) {
+        $collation = "Latin1_General_100_CS_AS"
     }
     Write-Host "Creating platform-only application database"
     New-NAVApplicationDatabase -DatabaseServer "$databaseServer\$databaseInstance" -DatabaseName "tenant" -Collation $collation -ErrorAction Stop | Out-Null

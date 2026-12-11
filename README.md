@@ -23,8 +23,12 @@ database initialization. Set `initializeEmptyDatabase=Y` with either normal plat
 resolution or an explicit `platformArtifactUrl` override.
 
 The existing license and user setup is retained; supply an appropriate license
-for the applications you intend to install. `Collation.txt` is honored, otherwise
-the platform default `Latin1_General_100_CS_AS` is used. Startup uses database-backed
+for the applications you intend to install. For empty database initialization,
+set `databaseCollation` (for example `--env databaseCollation=French_100_CI_AS`)
+to override `Collation.txt` (`C:\run\my` before `C:\run`). Values are trimmed;
+if neither provides a nonblank value, `Latin1_General_100_CS_AS` is used.
+Invalid values fail database initialization. Normal restores are unaffected.
+Startup uses database-backed
 permission sets for the initial SUPER user; after installing your permission-bearing
 applications, set `UsePermissionSetsFromExtensions=true` and restart the container.
 Normal container restarts preserve the databases and tenant data.
