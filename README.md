@@ -14,6 +14,8 @@ container from BC30+ artifacts. With BcContainerHelper, use `-multitenant`,
 `-runSandboxAsOnPrem` and `-additionalParameters @('--env initializeEmptyDatabase=Y')`.
 This opt-in initializes a new local application database with platform/System
 symbols and an empty default tenant instead of restoring the artifact database.
+The application family is initialized from the resolved application artifact's
+country (uppercased, including `W1`), not the locale or platform override.
 No bundled AL applications or companies are installed. Normal startup is unchanged
 without the flag.
 

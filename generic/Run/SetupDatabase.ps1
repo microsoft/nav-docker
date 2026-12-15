@@ -20,6 +20,10 @@ if ($restartingInstance) {
     if ($platformVersion.FileMajorPart -lt 30) {
         throw "initializeEmptyDatabase requires Business Central 30 or later."
     }
+    if ($appManifest.country -isnot [string] -or $appManifest.country.Trim() -notmatch '^(W1|[A-Z]{2})$') {
+        throw "initializeEmptyDatabase requires a valid country in the resolved application artifact manifest."
+    }
+    $applicationFamily = $appManifest.country.Trim().ToUpperInvariant()
     foreach ($name in @($databaseName, "tenant", "default")) {
         if (Test-NavDatabase -DatabaseName $name) {
             throw "initializeEmptyDatabase requires new databases; database '$name' already exists."
@@ -34,7 +38,7 @@ if ($restartingInstance) {
     if (!$collation) {
         $collation = "Latin1_General_100_CS_AS"
     }
-    Write-Host "Creating platform-only application database"
+    Write-Host "Creating platform-only application database for $applicationFamily"
     New-NAVApplicationDatabase -DatabaseServer "$databaseServer\$databaseInstance" -DatabaseName "tenant" -Collation $collation -ErrorAction Stop | Out-Null
 
     # Initialize tenant system tables before using the existing multitenant split.
@@ -42,6 +46,7 @@ if ($restartingInstance) {
     Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "Multitenant" -KeyValue "false" -WarningAction SilentlyContinue
     Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "UsePermissionSetsFromExtensions" -KeyValue "false" -WarningAction SilentlyContinue
     Start-Service -Name $NavServiceName -WarningAction Ignore
+    Set-NAVApplication -ServerInstance $ServerInstance -ApplicationFamily $applicationFamily -Force -ErrorAction Stop
     Sync-NAVTenant -ServerInstance $ServerInstance -Force
     Stop-Service -Name $NavServiceName -WarningAction Ignore
     Invoke-Sqlcmd -ServerInstance "$databaseServer\$databaseInstance" -Database "tenant" -ErrorAction Stop -Query 'CREATE USER [NT AUTHORITY\SYSTEM] FOR LOGIN [NT AUTHORITY\SYSTEM];'
