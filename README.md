@@ -27,12 +27,19 @@ resolution or an explicit `platformArtifactUrl` override.
 The existing license and user setup is retained; supply an appropriate license
 for the applications you intend to install. For empty database initialization,
 set `databaseCollation` (for example `--env databaseCollation=French_100_CI_AS`)
-to override `Collation.txt` (`C:\run\my` before `C:\run`). Values are trimmed;
-if neither provides a nonblank value, `Latin1_General_100_CS_AS` is used.
-Invalid values fail database initialization. Normal restores are unaffected.
-Startup uses database-backed
-permission sets for the initial SUPER user; after installing your permission-bearing
-applications, set `UsePermissionSetsFromExtensions=true` and restart the container.
+to override `Collation.txt` (`C:\run\my` before `C:\run`). Values are trimmed.
+If neither supplies a value, startup reads the downloaded application database
+backup's header to preserve its collation, without restoring it. A referenced but
+missing backup or an invalid/ambiguous header fails initialization. The existing
+`Latin1_General_100_CS_AS` fallback applies only when no backup is referenced.
+Invalid explicit collations fail database initialization. Normal restores are unaffected.
+
+Startup uses database-backed permission sets (`UsePermissionSetsFromExtensions=false`)
+for the initial SUPER user. Consumers must install their foundation/permission-bearing
+applications, enable `UsePermissionSetsFromExtensions=true` and restart the container,
+then create and initialize their company before installing remaining applications
+that require per-company setup. The image does not create companies or demo data,
+install application packages, or exclude tests on the consumer's behalf.
 Normal container restarts preserve the databases and tenant data.
 
 This mode requires fresh local SQL databases and does not support database

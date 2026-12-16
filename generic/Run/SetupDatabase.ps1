@@ -35,6 +35,20 @@ if ($restartingInstance) {
     if (!$collation -and (Test-Path $collationFile)) {
         $collation = "$(Get-Content $collationFile -Raw)".Trim()
     }
+    if (!$collation -and ($databasePath -or $appManifest.database)) {
+        if ([string]::IsNullOrWhiteSpace($databasePath) -or !(Test-Path -LiteralPath $databasePath -PathType Leaf)) {
+            throw "Cannot preserve artifact collation: the downloaded database backup was not found."
+        }
+        $escapedBackupPath = $databasePath.Replace("'", "''")
+        $backupHeaders = @(Invoke-Sqlcmd -ServerInstance "$databaseServer\$databaseInstance" `
+            -Query "RESTORE HEADERONLY FROM DISK = N'$escapedBackupPath'" -QueryTimeout 30 -ErrorAction Stop)
+        if ($backupHeaders.Count -ne 1 -or $backupHeaders[0].BackupType -ne 1 -or
+            $backupHeaders[0].Position -ne 1 -or [string]::IsNullOrWhiteSpace($backupHeaders[0].Collation)) {
+            throw "Cannot preserve artifact collation: expected one full database backup with a collation."
+        }
+        $collation = $backupHeaders[0].Collation.Trim()
+        Write-Host "Using artifact database collation: $collation"
+    }
     if (!$collation) {
         $collation = "Latin1_General_100_CS_AS"
     }
