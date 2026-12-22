@@ -190,6 +190,7 @@ else {
 }
 
 # Restore CRONUS Demo database to databases folder
+$skipDb = $skipDb -or ($env:initializeEmptyDatabase -eq "Y")
 $CommonAppData = Get-WixCommonAppData $navDvdPath
 if (!$skipDb -and $databasePath) {
 

@@ -79,6 +79,20 @@ if (!$multitenant) {
 
 try {
 
+    if ($env:initializeEmptyDatabase -eq "Y") {
+        if (!$multitenant -or $env:IsBcSandbox -ne "N" -or $filesOnly -or $installOnly -or
+            $includeTestToolkit -or $includeTestLibrariesOnly -or $includeTestFrameworkOnly -or $includePerformanceToolkit -or
+            $env:bakfile -or $env:appBacpac -or $env:tenantBacpac -or
+            $env:databaseUsername -or $env:databasePassword -or $env:databaseSecurePassword -or
+            ($env:databaseServer -and $env:databaseServer -ne "localhost") -or
+            ($env:databaseInstance -and $env:databaseInstance -ne "SQLEXPRESS") -or
+            ($env:databaseName -and $env:databaseName -ne "CRONUS") -or
+            $env:installfolder -or $env:doNotUseNewFolder -eq "Y" -or
+            (Test-Path $navDvdPath) -or (Test-Path $navFSPath)) {
+            throw "initializeEmptyDatabase requires BC30+ artifacts, multitenant on-premises mode and local SQL, without database overrides, filesOnly, installOnly or test toolkit installation."
+        }
+    }
+
     if (!$restartingInstance) {
 
         if ("$(hostname)" -ne "$env:computername") {
@@ -161,6 +175,13 @@ try {
                     $artifactPaths = Download-Artifacts -artifactUrl $artifactUrl -includePlatform -platformArtifactUrl $platformArtifactUrl
                     $appArtifactPath = $artifactPaths[0]
                     $platformArtifactPath = $artifactPaths[1]
+
+                    if ($env:initializeEmptyDatabase -eq "Y") {
+                        $platformVersion = (Get-Item (Join-Path (Get-NavDvdServiceFolder $platformArtifactPath) "Microsoft.Dynamics.Nav.Server.exe")).VersionInfo
+                        if ($platformVersion.FileMajorPart -lt 30) {
+                            throw "initializeEmptyDatabase requires Business Central 30 or later."
+                        }
+                    }
 
                     $useNewFolder = $false
                     $mtParam = @{}

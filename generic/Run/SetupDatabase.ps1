@@ -14,6 +14,63 @@ if ($restartingInstance) {
 
     # Nothing to do
 
+} elseif ($env:initializeEmptyDatabase -eq "Y") {
+
+    $platformVersion = (Get-Item (Join-Path $serviceTierFolder "Microsoft.Dynamics.Nav.Server.exe")).VersionInfo
+    if ($platformVersion.FileMajorPart -lt 30) {
+        throw "initializeEmptyDatabase requires Business Central 30 or later."
+    }
+    if ($appManifest.country -isnot [string] -or $appManifest.country.Trim() -notmatch '^(W1|[A-Z]{2})$') {
+        throw "initializeEmptyDatabase requires a valid country in the resolved application artifact manifest."
+    }
+    $applicationFamily = $appManifest.country.Trim().ToUpperInvariant()
+    foreach ($name in @($databaseName, "tenant", "default")) {
+        if (Test-NavDatabase -DatabaseName $name) {
+            throw "initializeEmptyDatabase requires new databases; database '$name' already exists."
+        }
+    }
+
+    $collation = "$env:databaseCollation".Trim()
+    $collationFile = Get-MyFilePath "Collation.txt"
+    if (!$collation -and (Test-Path $collationFile)) {
+        $collation = "$(Get-Content $collationFile -Raw)".Trim()
+    }
+    if (!$collation -and ($databasePath -or $appManifest.database)) {
+        if ([string]::IsNullOrWhiteSpace($databasePath) -or !(Test-Path -LiteralPath $databasePath -PathType Leaf)) {
+            throw "Cannot preserve artifact collation: the downloaded database backup was not found."
+        }
+        $escapedBackupPath = $databasePath.Replace("'", "''")
+        $backupHeaders = @(Invoke-Sqlcmd -ServerInstance "$databaseServer\$databaseInstance" `
+            -Query "RESTORE HEADERONLY FROM DISK = N'$escapedBackupPath'" -QueryTimeout 30 -ErrorAction Stop)
+        if ($backupHeaders.Count -ne 1 -or $backupHeaders[0].BackupType -ne 1 -or
+            $backupHeaders[0].Position -ne 1 -or [string]::IsNullOrWhiteSpace($backupHeaders[0].Collation)) {
+            throw "Cannot preserve artifact collation: expected one full database backup with a collation."
+        }
+        $collation = $backupHeaders[0].Collation.Trim()
+        Write-Host "Using artifact database collation: $collation"
+    }
+    if (!$collation) {
+        $collation = "Latin1_General_100_CS_AS"
+    }
+    Write-Host "Creating platform-only application database for $applicationFamily"
+    New-NAVApplicationDatabase -DatabaseServer "$databaseServer\$databaseInstance" -DatabaseName "tenant" -Collation $collation -ErrorAction Stop | Out-Null
+
+    # Initialize tenant system tables before using the existing multitenant split.
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "DatabaseName" -KeyValue "tenant" -WarningAction SilentlyContinue
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "Multitenant" -KeyValue "false" -WarningAction SilentlyContinue
+    Set-NAVServerConfiguration -ServerInstance $ServerInstance -KeyName "UsePermissionSetsFromExtensions" -KeyValue "false" -WarningAction SilentlyContinue
+    Start-Service -Name $NavServiceName -WarningAction Ignore
+    Set-NAVApplication -ServerInstance $ServerInstance -ApplicationFamily $applicationFamily -Force -ErrorAction Stop
+    Sync-NAVTenant -ServerInstance $ServerInstance -Force
+    Stop-Service -Name $NavServiceName -WarningAction Ignore
+    Invoke-Sqlcmd -ServerInstance "$databaseServer\$databaseInstance" -Database "tenant" -ErrorAction Stop -Query 'CREATE USER [NT AUTHORITY\SYSTEM] FOR LOGIN [NT AUTHORITY\SYSTEM];'
+    Export-NAVApplication -DatabaseServer $databaseServer -DatabaseInstance $databaseInstance -DatabaseName "tenant" -DestinationDatabaseName $databaseName -Force -ServiceAccount 'NT AUTHORITY\SYSTEM' | Out-Null
+    Remove-NAVApplication -DatabaseServer $databaseServer -DatabaseInstance $databaseInstance -DatabaseName "tenant" -Force | Out-Null
+
+    if (!$licenseFile -and $licenseFilePath) {
+        $licenseFile = $licenseFilePath
+    }
+
 } elseif ($bakfile -ne "") {
 
     # .bak file specified - restore and use
